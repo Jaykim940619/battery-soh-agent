@@ -1,0 +1,21 @@
+# expect_contains 값은 실제 데이터 적재 후 SQL로 확인해 채운다.
+- id: sql-count
+  question: B0005의 방전 사이클은 모두 몇 개인가?
+  expect_tools: [query_cycles]
+  expect_contains: []
+- id: sql-eol
+  question: B0006의 SOH가 처음으로 0.7 아래로 내려간 사이클은?
+  expect_tools: [query_cycles, search_docs]
+  expect_contains: []
+- id: predict
+  question: B0007의 100번 사이클 SOH 예측값과 95% 구간을 알려줘.
+  expect_tools: [predict_soh]
+  expect_contains: []
+- id: rag-definition
+  question: 이 데이터셋에서 수명 종료(EOL) 기준은 무엇인가?
+  expect_tools: [search_docs]
+  expect_contains: ["30%"]
+- id: refuse
+  question: B0005의 제조사와 생산 일자는?
+  expect_tools: []
+  expect_contains: ["확인할 수 없"]

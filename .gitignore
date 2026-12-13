@@ -1,0 +1,8 @@
+.env
+data/*.mat
+data/*.duckdb
+__pycache__/
+.pytest_cache/
+*.egg-info/
+data/cleaned_dataset/
+data/early_curves.csv
