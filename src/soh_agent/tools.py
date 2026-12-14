@@ -2,10 +2,9 @@
 import json
 import re
 
-import duckdb
 from langchain_core.tools import tool
 
-from .data import TABLE, read_cycles
+from .data import TABLE, connect_readonly, read_cycles
 from .model import SOHModel
 
 MAX_ROWS = 50
@@ -26,7 +25,7 @@ def make_tools(db_path, retriever):
         스키마: cycles(배터리, 사이클, 용량, SOH, 방전시간, 최고온도, 구간전압강하, 초기전압강하, 초기평균전압, 초기온도상승, 주변온도)"""
         if not re.match(r"^\s*(select|with)\b", sql, re.I) or ";" in sql.strip().rstrip(";"):
             return "오류: 단일 SELECT 문만 실행할 수 있음"
-        con = duckdb.connect(str(db_path), read_only=True)
+        con = connect_readonly(db_path)
         try:
             df = con.execute(sql).df()
         except Exception as e:

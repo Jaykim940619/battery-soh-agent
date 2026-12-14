@@ -36,6 +36,21 @@ def test_sql_tool_blocks_writes(tools):
     assert "다시 조회" in q.invoke({"sql": "SELECT * FROM cycles"})
 
 
+def test_sql_tool_cannot_read_local_files(tools, tmp_path):
+    secret = tmp_path / "secret.csv"
+    secret.write_text("key\nsk-test\n")
+    for sql in [f"SELECT * FROM read_csv('{secret}')", f"SELECT * FROM '{secret}'",
+                f"SELECT * FROM read_text('{secret}')"]:
+        out = tools[0].invoke({"sql": sql})
+        assert "오류" in out and "sk-test" not in out
+
+
+def test_db_is_rebuilt_from_csv(db_path, tmp_path):
+    from soh_agent.data import ensure_db
+    read_cycles(db_path).to_csv(tmp_path / "cycles.csv", index=False, encoding="utf-8-sig")
+    assert len(read_cycles(ensure_db(tmp_path / "cycles.duckdb"))) == 360
+
+
 def test_predict_tool_returns_interval(tools):
     out = json.loads(tools[1].invoke({"battery_id": "B0006", "cycle": 60}))
     assert out["하한95"] < out["예측SOH"] < out["상한95"]

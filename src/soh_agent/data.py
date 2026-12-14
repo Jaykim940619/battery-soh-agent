@@ -111,8 +111,28 @@ def build_db(src_dir, db_path):
     return df
 
 
+def connect_readonly(db_path):
+    """조회 전용 연결. SQL에서 로컬 파일이나 외부 자원을 읽지 못하게 막는다."""
+    return duckdb.connect(str(db_path), read_only=True, config={"enable_external_access": "false"})
+
+
+def ensure_db(db_path, csv_path=None):
+    """DB 파일이 없으면 저장소에 포함된 사이클 CSV로 만든다."""
+    db_path = Path(db_path)
+    csv_path = Path(csv_path) if csv_path else db_path.with_suffix(".csv")
+    if db_path.exists():
+        return db_path
+    if not csv_path.exists():
+        raise FileNotFoundError(f"{db_path}와 {csv_path}가 모두 없음. python -m soh_agent.data 를 먼저 실행")
+    df = pd.read_csv(csv_path, encoding="utf-8-sig")
+    con = duckdb.connect(str(db_path))
+    con.execute(f"CREATE OR REPLACE TABLE {TABLE} AS SELECT * FROM df")
+    con.close()
+    return db_path
+
+
 def read_cycles(db_path):
-    con = duckdb.connect(str(db_path), read_only=True)
+    con = connect_readonly(db_path)
     df = con.execute(f"SELECT * FROM {TABLE} ORDER BY 배터리, 사이클").df()
     con.close()
     return df
@@ -121,4 +141,5 @@ def read_cycles(db_path):
 if __name__ == "__main__":
     import sys
     out = build_db(sys.argv[1], sys.argv[2])
+    out.to_csv(Path(sys.argv[2]).with_suffix(".csv"), index=False, encoding="utf-8-sig")
     print(out.groupby("배터리").agg(사이클수=("사이클", "max"), 첫용량=("용량", "first"), 끝용량=("용량", "last")))

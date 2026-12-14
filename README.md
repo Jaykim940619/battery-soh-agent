@@ -25,7 +25,7 @@
 | Agent | LangGraph StateGraph. LLM 노드와 도구 노드를 오가는 단일 Agent (Tool Calling, ReAct 구조) |
 | LLM | OpenAI `gpt-5.4-mini`. `.env`의 `LLM_PROVIDER`로 Azure OpenAI 등 다른 공급자로 교체 가능 |
 | 평가 | 21문항 평가셋으로 도구 선택과 답변을 분리 채점. 도구 입력과 결과를 문항별로 기록 |
-| 품질 관리 | pytest 11개, GitHub Actions CI. 테스트는 가짜 LLM을 주입해 API 없이 실행 |
+| 품질 관리 | pytest 13개, GitHub Actions CI. 테스트는 가짜 LLM을 주입해 API 없이 실행 |
 
 ## 결과 1: SOH 예측 모델
 
