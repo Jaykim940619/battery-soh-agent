@@ -2,15 +2,15 @@ import sys
 
 from dotenv import load_dotenv
 
-from .agent import azure_embeddings, azure_llm, build_graph, run
+from .agent import build_graph, make_embeddings, make_llm, run
 from .retriever import Retriever
 from .tools import make_tools
 
 
 def make_agent(db_path="data/cycles.duckdb", doc_dir="docs"):
     load_dotenv()
-    tools = make_tools(db_path, Retriever(doc_dir, azure_embeddings()))
-    return build_graph(azure_llm(tools), tools)
+    tools = make_tools(db_path, Retriever(doc_dir, make_embeddings()))
+    return build_graph(make_llm(tools), tools)
 
 
 if __name__ == "__main__":

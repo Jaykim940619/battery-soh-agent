@@ -33,6 +33,7 @@ def test_sql_tool_blocks_writes(tools):
     assert "오류" in q.invoke({"sql": "SELECT 1; DROP TABLE cycles"})
     rows = json.loads(q.invoke({"sql": "SELECT count(*) AS n FROM cycles WHERE 배터리='B0005'"}))
     assert rows == [{"n": 120}]
+    assert "다시 조회" in q.invoke({"sql": "SELECT * FROM cycles"})
 
 
 def test_predict_tool_returns_interval(tools):
@@ -62,12 +63,30 @@ def test_graph_routes_tool_call_and_returns_answer(tools):
     assert called == ["query_cycles"] and "120" in answer
 
 
+def test_run_full_records_tool_input_and_result(tools):
+    from soh_agent.agent import run_full
+    llm = scripted_llm([
+        AIMessage("", tool_calls=[{"name": "query_cycles", "id": "1", "args": {"sql": "SELECT 1 AS n"}}]),
+        AIMessage("끝"),
+    ])
+    _, _, steps = run_full(build_graph(llm, tools), "q")
+    assert steps[0]["args"] == {"sql": "SELECT 1 AS n"} and '"n":1' in steps[0]["result"]
+
+
 def test_evaluate_scores_tool_and_answer_separately(tools):
     llm = scripted_llm([AIMessage("확인할 수 없다.")])
     cases = [{"id": "c1", "question": "q", "expect_tools": ["search_docs"],
               "expect_contains": ["확인할 수 없"]}]
     report = evaluate(build_graph(llm, tools), cases)
     assert report["tool_accuracy"] == 0.0 and report["answer_accuracy"] == 1.0
+
+
+def test_eval_cases_file_is_well_formed():
+    import yaml
+    cases = yaml.safe_load((DOCS.parent / "eval" / "cases.yaml").read_text(encoding="utf-8"))
+    names = {"query_cycles", "predict_soh", "search_docs"}
+    assert len({c["id"] for c in cases}) == len(cases) >= 15
+    assert all(set(c["expect_tools"]) <= names and c["question"] for c in cases)
 
 
 def test_kaggle_csv_format_loads(tmp_path):
@@ -88,3 +107,10 @@ def test_kaggle_csv_format_loads(tmp_path):
     df = build_db(tmp_path, tmp_path / "c.duckdb")
     assert df["배터리"].unique().tolist() == ["B0005"]
     assert df["사이클"].tolist() == [1, 2, 3]
+
+
+def test_score_ignores_spacing_and_emphasis():
+    from soh_agent.evaluate import score_case
+    case = {"id": "j", "expect_tools": [], "expect_contains": ["판정: 보류"]}
+    assert score_case(case, "**판정 : 보류**\n근거는", [])["answer_ok"]
+    assert not score_case(case, "구간이 0.7을 포함하면 판정을 보류한다", [])["answer_ok"]

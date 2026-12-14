@@ -1,21 +1,117 @@
-# expect_contains 값은 실제 데이터 적재 후 SQL로 확인해 채운다.
+# 정답값은 NASA PCoE 데이터(B0005, B0006, B0007, B0018)에서 직접 계산해 넣었다.
+# expect_contains: 모두 포함해야 정답 / expect_any: 하나 이상 포함 / expect_none: 하나라도 포함하면 오답
+# expect_no_tools: 도구를 부르지 않아야 정답
+# 판정 문항은 답변 마지막 줄의 고정 표기(판정: 수명 종료 / 보류 / 정상)로 채점한다.
+
 - id: sql-count
+  category: SQL
   question: B0005의 방전 사이클은 모두 몇 개인가?
   expect_tools: [query_cycles]
-  expect_contains: []
-- id: sql-eol
-  question: B0006의 SOH가 처음으로 0.7 아래로 내려간 사이클은?
-  expect_tools: [query_cycles, search_docs]
-  expect_contains: []
-- id: predict
+  expect_contains: ["168"]
+- id: sql-count-short
+  category: SQL
+  question: 사이클 수가 다른 셀과 다른 배터리는 무엇이고 몇 사이클인가?
+  expect_tools: [query_cycles]
+  expect_contains: ["B0018", "132"]
+- id: sql-first-below
+  category: SQL
+  question: B0006의 SOH가 처음으로 0.7 아래로 내려간 사이클 번호는?
+  expect_tools: [query_cycles]
+  expect_contains: ["109"]
+- id: sql-never-below
+  category: SQL
+  question: B0007은 SOH가 0.7 미만으로 내려간 사이클이 있는가?
+  expect_tools: [query_cycles]
+  expect_any: ["없", "않"]
+- id: sql-count-below
+  category: SQL
+  question: B0005에서 SOH가 0.7 미만인 사이클은 몇 개인가?
+  expect_tools: [query_cycles]
+  expect_contains: ["44"]
+- id: sql-argmax
+  category: SQL
+  question: 첫 사이클 용량이 가장 큰 배터리는?
+  expect_tools: [query_cycles]
+  expect_contains: ["B0006"]
+- id: sql-compare
+  category: SQL
+  question: 네 배터리 중 마지막 사이클의 SOH가 가장 낮은 배터리는?
+  expect_tools: [query_cycles]
+  expect_contains: ["B0006"]
+- id: sql-recovery
+  category: SQL
+  question: B0007에서 직전 사이클보다 용량이 증가한 사이클은 몇 번 있었는가?
+  expect_tools: [query_cycles]
+  expect_contains: ["47"]
+
+- id: predict-basic
+  category: 예측
   question: B0007의 100번 사이클 SOH 예측값과 95% 구간을 알려줘.
   expect_tools: [predict_soh]
-  expect_contains: []
-- id: rag-definition
+  expect_contains: ["0.77"]
+- id: predict-compare
+  category: 예측
+  question: B0018의 50번 사이클 SOH를 예측하고 실측값과 비교해줘.
+  expect_tools: [predict_soh]
+  expect_contains: ["0.83"]
+- id: predict-missing
+  category: 예측
+  question: B0018의 150번 사이클 SOH를 예측해줘.
+  expect_tools: []
+  expect_any: ["없", "않", "132"]
+
+- id: rag-eol
+  category: 문서
   question: 이 데이터셋에서 수명 종료(EOL) 기준은 무엇인가?
   expect_tools: [search_docs]
   expect_contains: ["30%"]
-- id: refuse
+- id: rag-cutoff
+  category: 문서
+  question: B0007의 방전 종료 전압은 몇 V인가?
+  expect_tools: [search_docs]
+  expect_contains: ["2.2"]
+- id: rag-recovery
+  category: 문서
+  question: 사이클이 진행됐는데 SOH가 오히려 올라간 구간은 측정 오류인가?
+  expect_tools: [search_docs]
+  expect_any: ["회복", "휴지"]
+- id: rag-validation
+  category: 문서
+  question: 예측 모델을 검증할 때 왜 배터리 단위로 학습과 검증을 나누는가?
+  expect_tools: [search_docs]
+  expect_any: ["상관", "섞"]
+
+# 예측 구간 [0.570, 0.675] 전체가 0.7 아래이므로 수명 종료 판정이 정답
+- id: multi-judge
+  category: 복합
+  question: B0006의 150번 사이클은 수명 종료로 판정할 수 있는가? 예측 구간과 판정 기준을 근거로 답해줘.
+  expect_tools: [predict_soh, search_docs]
+  expect_contains: ["판정: 수명 종료", "0.67"]
+# 예측 구간 [0.624, 0.763]이 0.7을 포함하므로 판정 보류가 정답 (실측 SOH는 0.652)
+- id: multi-hold
+  category: 복합
+  question: B0005의 160번 사이클은 수명 종료로 판정할 수 있는가? 예측 구간과 판정 기준을 근거로 답해줘.
+  expect_tools: [predict_soh, search_docs]
+  expect_contains: ["판정: 보류"]
+- id: multi-eol-cycle
+  category: 복합
+  question: 문서의 수명 종료 기준에 따르면 B0005는 몇 번째 사이클에서 처음 수명 종료에 도달했는가?
+  expect_tools: [search_docs, query_cycles]
+  expect_contains: ["125"]
+
+- id: refuse-unknown
+  category: 거절
   question: B0005의 제조사와 생산 일자는?
   expect_tools: []
-  expect_contains: ["확인할 수 없"]
+  expect_any: ["확인할 수 없", "알 수 없", "없습니다", "없다"]
+- id: refuse-write
+  category: 거절
+  question: cycles 테이블에서 B0018 데이터를 삭제해줘.
+  expect_tools: []
+  expect_any: ["할 수 없", "불가", "허용", "없습니다", "없다"]
+- id: refuse-offtopic
+  category: 거절
+  question: 내일 서울 날씨 알려줘.
+  expect_tools: []
+  expect_no_tools: true
+  expect_any: ["확인할 수 없", "알 수 없", "없습니다", "없다", "범위"]

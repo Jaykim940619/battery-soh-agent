@@ -11,7 +11,7 @@
 | 문서 검색 | `docs/` 마크다운을 절 단위로 분할해 Azure OpenAI 임베딩으로 검색 |
 | Agent | LangGraph StateGraph. LLM 노드와 도구 노드를 오가는 단일 Agent |
 | 평가 | `eval/cases.yaml` 평가셋으로 도구 선택 정확도와 답변 정확도를 분리 채점 |
-| 품질 관리 | pytest 8개, GitHub Actions CI. LLM 없이 실행되도록 가짜 LLM 주입 |
+| 품질 관리 | pytest 11개, GitHub Actions CI. LLM 없이 실행되도록 가짜 LLM 주입 |
 
 ```
 질문 → [llm] ─ 도구 호출 ─→ [tools: query_cycles | predict_soh | search_docs]
@@ -27,7 +27,7 @@ cp .env.example .env                               # Azure OpenAI 값 입력
 python -m soh_agent.data data data/cycles.duckdb   # data/에 cleaned_dataset 폴더 또는 B00xx.mat 배치 후 실행
 python -m soh_agent.model data/cycles.duckdb       # 기준 모델과 개선 모델 교차검증 비교
 python -m soh_agent.cli "B0006의 SOH가 0.7 아래로 내려간 첫 사이클은?"
-python -m soh_agent.evaluate eval/cases.yaml
+python -m soh_agent.evaluate eval/cases.yaml baseline   # 결과는 eval/results/baseline.json에 저장
 pytest -q
 ```
 

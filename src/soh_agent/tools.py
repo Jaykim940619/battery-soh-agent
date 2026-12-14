@@ -21,7 +21,8 @@ def make_tools(db_path, retriever):
 
     @tool
     def query_cycles(sql: str) -> str:
-        """사이클 테이블을 DuckDB SQL로 조회한다. SELECT 문만 허용.
+        """사이클 테이블을 DuckDB SQL로 조회한다. SELECT 문만 허용하며 최대 50행을 반환한다.
+        행을 나열해 훑지 말고 WHERE, MIN, MAX, COUNT, ORDER BY ... LIMIT으로 원하는 값을 직접 구한다.
         스키마: cycles(배터리, 사이클, 용량, SOH, 방전시간, 최고온도, 구간전압강하, 초기전압강하, 초기평균전압, 초기온도상승, 주변온도)"""
         if not re.match(r"^\s*(select|with)\b", sql, re.I) or ";" in sql.strip().rstrip(";"):
             return "오류: 단일 SELECT 문만 실행할 수 있음"
@@ -32,12 +33,15 @@ def make_tools(db_path, retriever):
             return f"오류: {e}"
         finally:
             con.close()
-        note = f" (전체 {len(df)}행 중 {MAX_ROWS}행)" if len(df) > MAX_ROWS else ""
-        return df.head(MAX_ROWS).to_json(orient="records", force_ascii=False) + note
+        if len(df) > MAX_ROWS:
+            return (f"결과가 {len(df)}행이라 반환하지 않음. 이 결과로 결론을 내리지 말고 "
+                    "WHERE 조건이나 집계 함수로 범위를 좁혀 다시 조회할 것")
+        return df.to_json(orient="records", force_ascii=False)
 
     @tool
     def predict_soh(battery_id: str, cycle: int) -> str:
-        """방전 시작 후 300~600초 구간의 전압 강하만으로 지정 사이클의 SOH를 예측한다. 해당 배터리는 학습에서 제외하며 95% 구간과 실측값을 함께 반환한다."""
+        """방전 시작 후 300~600초 구간의 전압 강하만으로 지정 사이클의 SOH를 예측한다. 해당 배터리는 학습에서 제외하며 95% 구간과 실측값을 함께 반환한다.
+        수명 종료 판정처럼 예측 구간이 필요한 질문에는 반드시 이 도구를 쓴다."""
         row = cycles[(cycles["배터리"] == battery_id) & (cycles["사이클"] == cycle)]
         if row.empty:
             return f"오류: {battery_id}의 {cycle}번 사이클이 없음"
@@ -54,7 +58,8 @@ def make_tools(db_path, retriever):
 
     @tool
     def search_docs(query: str) -> str:
-        """진단 기준, 용어 정의, 데이터셋 설명 문서를 검색한다. 판정 기준이나 절차를 묻는 질문에 사용."""
+        """진단 기준, 용어 정의, 실험 조건(충전 방식, 방전 종료 전압 등), 데이터셋 설명 문서를 검색한다.
+        판정 기준, 절차, 테이블에 없는 항목을 묻는 질문에 사용."""
         hits = retriever.search(query)
         return json.dumps([{"출처": h["source"], "제목": h["title"], "내용": h["text"]} for h in hits],
                           ensure_ascii=False)

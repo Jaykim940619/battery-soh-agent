@@ -6,3 +6,5 @@ __pycache__/
 *.egg-info/
 data/cleaned_dataset/
 data/early_curves.csv
+data/resistance_curves.csv
+data/cell_survey.csv

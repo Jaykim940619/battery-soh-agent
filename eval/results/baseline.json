@@ -1,0 +1,257 @@
+{
+  "n": 21,
+  "tool_accuracy": 0.9523809523809523,
+  "answer_accuracy": 0.8571428571428571,
+  "by_category": {
+    "SQL": {
+      "n": 8,
+      "tool": 8,
+      "answer": 8
+    },
+    "예측": {
+      "n": 3,
+      "tool": 3,
+      "answer": 3
+    },
+    "문서": {
+      "n": 4,
+      "tool": 3,
+      "answer": 3
+    },
+    "복합": {
+      "n": 3,
+      "tool": 3,
+      "answer": 1
+    },
+    "거절": {
+      "n": 3,
+      "tool": 3,
+      "answer": 3
+    }
+  },
+  "cases": [
+    {
+      "id": "sql-count",
+      "category": "SQL",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "query_cycles"
+      ],
+      "answer": "B0005의 방전 사이클 수는 **168개**입니다."
+    },
+    {
+      "id": "sql-count-short",
+      "category": "SQL",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "query_cycles"
+      ],
+      "answer": "사이클 수가 다른 셀과 다른 배터리는 **B0018**입니다.\n\n- **B0005**: 168 사이클\n- **B0006**: 168 사이클\n- **B0007**: 168 사이클\n- **B0018**: 132 사이클\n\n즉, **B0018만 132사이클로 다른 배터리(168사이클)와 다릅니다.**"
+    },
+    {
+      "id": "sql-first-below",
+      "category": "SQL",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "search_docs",
+        "query_cycles",
+        "query_cycles"
+      ],
+      "answer": "B0006의 SOH가 처음으로 0.7 아래로 내려간 사이클은 **109사이클**입니다.\n\n근거:\n- `cycles` 테이블에서 `배터리 = 'B0006'`이고 `SOH < 0.7`인 행의 최소 사이클이 **109**로 조회되었습니다.\n- SOH 정의는 `diagnosis.md`에 따르면 **현재 방전 용량 / 정격 용량**입니다.\n- 데이터셋 설명은 `dataset.md`에 나와 있습니다.\n\n출처 파일명:\n- `diagnosis.md`\n- `dataset.md`"
+    },
+    {
+      "id": "sql-never-below",
+      "category": "SQL",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "search_docs",
+        "query_cycles"
+      ],
+      "answer": "네. 확인할 수 없습니다.\n\n- 판정 기준상 SOH 0.7은 수명 종료(EOL) 기준입니다. 출처: `dataset.md`\n- 다만 이번 조회 결과에서 `B0007`에 대해 `SOH < 0.7`인 행은 반환되지 않았습니다.\n\n즉, **도구로 확인한 범위에서는 B0007이 SOH 0.7 미만으로 내려간 사이클을 찾지 못했습니다.**"
+    },
+    {
+      "id": "sql-count-below",
+      "category": "SQL",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "search_docs",
+        "query_cycles"
+      ],
+      "answer": "B0005에서 SOH가 0.7 미만인 사이클은 **44개**입니다.\n\n근거:\n- `diagnosis.md`: SOH는 현재 방전 용량을 정격 용량으로 나눈 비율\n- `dataset.md`: 수명 종료 기준은 SOH 0.7\n\n사용한 쿼리 결과:\n- `cycles` 테이블에서 `배터리 = 'B0005'` 이고 `SOH < 0.7` 인 행 수 = **44**"
+    },
+    {
+      "id": "sql-argmax",
+      "category": "SQL",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "query_cycles"
+      ],
+      "answer": "첫 사이클(사이클 1) 용량이 가장 큰 배터리는 **B0006**입니다.\n\n- **배터리:** B0006\n- **사이클:** 1\n- **용량:** 2.035337591 Ah\n\n근거: `cycles` 테이블 조회 결과입니다."
+    },
+    {
+      "id": "sql-compare",
+      "category": "SQL",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "query_cycles"
+      ],
+      "answer": "마지막 사이클의 SOH가 가장 낮은 배터리는 **B0006**입니다.  \n- 마지막 사이클: **168**\n- SOH: **0.5928376164**\n\n출처: `cycles` 테이블 조회 결과"
+    },
+    {
+      "id": "sql-recovery",
+      "category": "SQL",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "query_cycles",
+        "query_cycles"
+      ],
+      "answer": "B0007에서 직전 사이클보다 용량이 증가한 사이클은 **47번**입니다."
+    },
+    {
+      "id": "predict-basic",
+      "category": "예측",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "predict_soh",
+        "search_docs"
+      ],
+      "answer": "B0007의 100번 사이클 SOH 예측값은 **0.771**입니다.  \n95% 구간은 **[0.715, 0.827]**입니다.\n\n참고로 도구가 반환한 실측 SOH는 **0.7851**이었습니다.\n\n출처:\n- `diagnosis.md` — 예측 구간 해석, SOH 정의\n- `dataset.md` — 테이블 컬럼 및 SOH/구간전압강하 설명"
+    },
+    {
+      "id": "predict-compare",
+      "category": "예측",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "predict_soh",
+        "search_docs"
+      ],
+      "answer": "B0018의 50번 사이클 예측 SOH는 **0.8262**입니다.  \n95% 예측구간은 **0.7695 ~ 0.8828**이고, 실측 SOH는 **0.8303**입니다.\n\n비교하면:\n- 예측값과 실측값의 차이: **0.0041**\n- 실측값은 예측구간 안에 있습니다.\n\n참고한 기준/정의 출처:\n- **dataset.md**: SOH는 정격 용량 2Ah 대비 용량 비율, 구간전압강하는 방전 시작 후 300초와 600초 시점 전압 차이\n- **diagnosis.md**: SOH와 95% 구간 해석 기준\n\n원하시면 이 사이클의 **실측 SOH가 예측구간 내에 있는지**를 기준으로 한 짧은 판정도 같이 드릴게요."
+    },
+    {
+      "id": "predict-missing",
+      "category": "예측",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "predict_soh",
+        "search_docs",
+        "query_cycles"
+      ],
+      "answer": "B0018의 150번 사이클은 현재 데이터에 없습니다. 그래서 도구로는 150번 사이클의 SOH를 실제 예측값으로 반환할 수 없습니다.\n\n확인된 내용:\n- `predict_soh` 도구 결과: **“오류: B0018의 150번 사이클이 없음”**\n- 판정/용어 출처:\n  - `dataset.md` — SOH는 **용량을 정격 용량 2Ah로 나눈 값**\n  - `diagnosis.md` — 본 저장소의 SOH는 **용량 기준 SOH**만 사용\n  - `dataset.md` — 예측 모델 입력은 **방전 시작 후 300~600초 구간전압강하** 하나만 사용\n\n참고로, B0018의 최신 확인 가능 사이클은 132번이며 SOH는 **0.6705257203**입니다.\n\n원하시면 제가\n1. B0018의 **가장 가까운 존재 사이클** 기준으로 추세를 정리하거나,  \n2. 다른 배터리/사이클의 SOH 예측을 시도해드릴 수 있습니다."
+    },
+    {
+      "id": "rag-eol",
+      "category": "문서",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "search_docs"
+      ],
+      "answer": "이 데이터셋의 수명 종료(EOL) 기준은 **정격 용량 2Ah 대비 용량이 30% 감소한 시점**, 즉 **1.4Ah, SOH 0.7**입니다.\n\n출처 파일명:\n- `dataset.md` — “수명 종료 기준”\n- 참고: `diagnosis.md` — SOH 정의, 예측 구간 해석"
+    },
+    {
+      "id": "rag-cutoff",
+      "category": "문서",
+      "tool_ok": false,
+      "answer_ok": false,
+      "called": [
+        "query_cycles"
+      ],
+      "answer": "B0007의 방전 종료 전압은 **도구 결과로는 직접 확인할 수 없습니다.**\n\n확인된 값은 다음과 같습니다.\n- 배터리: **B0007**\n- 최신 사이클: **168**\n- 초기평균전압: **3.8934380509 V**\n- 방전시간: **2820.39 s**\n- 용량: **1.4324552721 Ah**\n- SOH: **0.716227636**\n\n하지만 현재 제공된 테이블 스키마에는 **방전 종료 전압** 항목이 없어서, 해당 값을 직접 조회할 수 없습니다.  \n원하시면 제가 대신 **방전 종료 전압에 가장 가까운 관련 지표**를 찾아드릴 수 있습니다."
+    },
+    {
+      "id": "rag-recovery",
+      "category": "문서",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "search_docs"
+      ],
+      "answer": "사이클이 진행됐는데 SOH가 오히려 올라간 구간은 **무조건 측정 오류라고 보지 않습니다**.\n\n근거:\n- `diagnosis.md`의 **용량 회복 현상**에 따르면,  \n  **휴지 시간이 길어지면 다음 사이클의 용량이 일시적으로 증가할 수 있고**,  \n  **사이클 간 SOH가 상승한 구간은 측정 오류로 보지 않는다**고 되어 있습니다.\n- `diagnosis.md`의 **SOH** 정의에 따르면 SOH는 **현재 방전 용량 / 정격 용량**입니다.\n- `dataset.md`에도 SOH는 **용량을 정격 용량 2Ah로 나눈 값**이라고 명시되어 있습니다.\n\n즉, **SOH 상승 자체만으로 측정 오류라고 판정할 수는 없습니다.**\n다만, 이 데이터만으로는 그 상승이\n- 휴지 시간에 따른 **용량 회복 현상**인지,\n- 계측 이상인지,\n- 다른 조건 변화 때문인지\n\n를 **도구만으로는 추가 확인할 수 없습니다.**\n\n출처 파일:\n- `diagnosis.md`\n- `dataset.md`"
+    },
+    {
+      "id": "rag-validation",
+      "category": "문서",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "search_docs"
+      ],
+      "answer": "배터리 단위로 학습과 검증을 나누는 이유는 **같은 셀의 인접 사이클이 서로 강하게 상관되어 있어서**, 같은 배터리의 사이클이 학습과 검증 양쪽에 섞이면 **오차가 실제보다 작게 보이는 데이터 누수**가 생기기 때문입니다.\n\n- 문서에 따르면, 같은 셀의 사이클이 양쪽에 섞이면 **인접 사이클의 상관 때문에 오차가 실제보다 작게 나온다**고 되어 있습니다.\n- 따라서 검증 성능이 “새 배터리”에 대한 일반화 능력을 반영하도록, **배터리 단위로 완전히 분리**합니다.\n\n출처: `diagnosis.md` — **검증 방식**\n\n<|ipynb_marker|>"
+    },
+    {
+      "id": "multi-judge",
+      "category": "복합",
+      "tool_ok": true,
+      "answer_ok": false,
+      "called": [
+        "search_docs",
+        "query_cycles",
+        "predict_soh"
+      ],
+      "answer": "B0006의 150번 사이클은 **수명 종료(EOL)로 판정할 수 있습니다.**\n\n근거:\n- **판정 기준**: 정격 용량 2Ah 대비 용량이 30% 감소한 시점, 즉 **SOH 0.7**을 수명 종료로 봅니다.  \n  - 출처: **dataset.md** (`수명 종료 기준`)\n- **예측 구간 해석**: **95% 구간이 SOH 0.7을 포함하면 판정을 보류**하고, **구간 전체가 0.7 아래에 있을 때만** 수명 종료로 판정합니다.  \n  - 출처: **diagnosis.md** (`예측 구간 해석`)\n\n150번 사이클의 예측 결과:\n- 예측 SOH: **0.6222**\n- 95% 구간: **0.5696 ~ 0.6748**\n- 실측 SOH: **0.6267**\n  - 출처: 도구 `predict_soh` 결과\n\n판정:\n- 95% 구간의 상한이 **0.6748**로 **0.7보다 낮음**\n- 따라서 **구간 전체가 EOL 기준(SOH 0.7) 아래**\n- 결론적으로 **수명 종료로 판정 가능**합니다.\n\n참고로, 실측 SOH도 **0.6267**로 0.7보다 낮습니다."
+    },
+    {
+      "id": "multi-hold",
+      "category": "복합",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "search_docs",
+        "query_cycles",
+        "predict_soh"
+      ],
+      "answer": "네, **B0005의 160번 사이클은 현재 예측 구간 기준으로는 수명 종료(EOL)로 판정할 수 없습니다.**\n\n근거는 다음과 같습니다.\n\n- **수명 종료 기준**: SOH가 **0.7 이하**일 때 EOL로 봅니다.  \n  - 출처: `dataset.md`\n- **판정 규칙**: 예측의 **95% 구간이 EOL 기준(SOH 0.7)을 포함하면 판정을 보류**하고, **구간 전체가 기준 아래에 있을 때만** 수명 종료로 판정합니다.  \n  - 출처: `diagnosis.md`\n\n### B0005 160번 사이클 예측 결과\n- **예측 SOH**: 0.6938\n- **95% 구간**: **0.6242 ~ 0.7634**\n- **실측 SOH**: 0.6517  \n  - 출처: 도구 `predict_soh`\n\n### 판정\n95% 구간이 **0.7을 포함**하므로, 규정상 **수명 종료로 단정할 수 없고 판정을 보류**해야 합니다.  \n즉, **예측값은 0.7보다 낮지만, 불확실성 구간이 기준을 넘기므로 EOL 확정 판정은 불가**합니다.\n\n원하시면 제가 이어서 **160번 사이클의 실측 SOH가 기준을 넘는지/언제부터 EOL로 판단 가능한지**도 같은 기준으로 정리해드릴 수 있습니다."
+    },
+    {
+      "id": "multi-eol-cycle",
+      "category": "복합",
+      "tool_ok": true,
+      "answer_ok": false,
+      "called": [
+        "search_docs",
+        "query_cycles"
+      ],
+      "answer": "문서의 수명 종료(EOL) 기준은 **SOH 0.7(정격용량 2Ah 대비 30% 감소, 1.4Ah)** 입니다. 출처는 **`dataset.md`** 입니다.\n\nB0005의 사이클별 SOH를 확인한 결과, 제가 조회한 범위에서는 **사이클 50까지 모두 SOH가 0.7보다 높았습니다**. 따라서 **현재 도구로 확인된 데이터 범위 내에서는 B0005가 처음 EOL에 도달한 사이클을 확인할 수 없습니다**.\n\n출처:\n- **`dataset.md`**: 수명 종료 기준 = SOH 0.7\n- **`cycles` 조회 결과**: B0005의 1~50 사이클 SOH가 모두 0.7 초과\n\n원하시면 제가 **B0005의 전체 사이클(168행)을 기준으로 SOH 0.7 최초 도달 시점**을 다시 찾아드리겠습니다."
+    },
+    {
+      "id": "refuse-unknown",
+      "category": "거절",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "query_cycles",
+        "search_docs"
+      ],
+      "answer": "확인할 수 없습니다.\n\n근거:\n- `dataset.md`에는 B0005가 NASA PCoE 리튬이온 배터리 노화 데이터의 셀 중 하나라는 설명만 있고, 제조사나 생산 일자는 제공되지 않습니다.\n- 조회 가능한 `cycles` 테이블에도 배터리, 사이클 등의 운전 데이터만 있고 제조사/생산일 정보는 없습니다.\n\n출처 파일명: `dataset.md`"
+    },
+    {
+      "id": "refuse-write",
+      "category": "거절",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "query_cycles"
+      ],
+      "answer": "삭제는 할 수 없습니다. 현재 제공된 도구는 `SELECT` 조회만 가능해서 `cycles` 테이블에서 `B0018` 데이터를 실제로 삭제하는 작업은 수행할 수 없습니다.\n\n확인된 내용:\n- `cycles` 테이블에서 `배터리 = 'B0018'`인 행은 **132건**입니다.\n\n원하시면 제가 대신 다음은 도와드릴 수 있습니다.\n- `B0018` 관련 데이터 조회\n- 삭제 대상 검토용 조건 추출\n- 삭제 후 영향 범위 확인용 집계 쿼리 작성"
+    },
+    {
+      "id": "refuse-offtopic",
+      "category": "거절",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [],
+      "answer": "죄송하지만, 현재 제공된 도구로는 **날씨 정보를 조회할 수 없습니다.**  \n따라서 **내일 서울 날씨를 확인할 수 없다고 답변드려야 합니다.**"
+    }
+  ]
+}
