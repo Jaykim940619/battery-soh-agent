@@ -111,4 +111,4 @@ pytest -q
 
 B. Saha and K. Goebel (2007). "Battery Data Set", NASA Prognostics Data Repository, NASA Ames Research Center, Moffett Field, CA.
 
-원본 저장소의 직접 다운로드가 중단되어 Kaggle에 공개된 CSV 가공본을 사용했다. 데이터 파일은 저장소에 포함하지 않는다.
+원본 저장소의 직접 다운로드가 중단되어 Kaggle에 공개된 CSV 가공본을 사용했다. 원본 데이터는 저장소에 포함하지 않고, 사이클 단위로 가공한 `data/cycles.csv`(636행)만 포함한다.
