@@ -127,6 +127,7 @@ def live_tab():
     st.session_state.asked += 1
     daily_count()["count"] += 1
     st.session_state.history.append({"question": question, "answer": answer, "steps": steps})
+    st.rerun()
 
 
 tab_live, tab_recorded = st.tabs(["실시간 질문", "저장된 실행 기록"])

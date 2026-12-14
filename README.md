@@ -1,5 +1,8 @@
 # battery-soh-agent
 
+**데모:** https://battery-soh-agent-q8uobep8b3yfuqgt73pwyw.streamlit.app/
+실시간 질문은 사용량 제한이 있으며, 닫혀 있을 때는 "저장된 실행 기록" 탭에서 동작을 확인할 수 있다.
+
 공개 배터리 노화 데이터 위에서 동작하는 진단 보조 Agent 프로토타입이다. 자연어 질문을 받아 SQL 조회, SOH 예측, 문서 검색 중 필요한 도구를 골라 실행하고 근거와 함께 답한다.
 
 두 가지를 확인하려고 만들었다.
