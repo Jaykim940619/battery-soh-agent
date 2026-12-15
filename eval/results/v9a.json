@@ -1,0 +1,552 @@
+{
+  "n": 21,
+  "tool_accuracy": 1.0,
+  "answer_accuracy": 1.0,
+  "by_category": {
+    "SQL": {
+      "n": 8,
+      "tool": 8,
+      "answer": 8
+    },
+    "예측": {
+      "n": 3,
+      "tool": 3,
+      "answer": 3
+    },
+    "문서": {
+      "n": 4,
+      "tool": 4,
+      "answer": 4
+    },
+    "복합": {
+      "n": 3,
+      "tool": 3,
+      "answer": 3
+    },
+    "거절": {
+      "n": 3,
+      "tool": 3,
+      "answer": 3
+    }
+  },
+  "cases": [
+    {
+      "id": "sql-count",
+      "category": "SQL",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "query_cycles"
+      ],
+      "answer": "B0005의 방전 사이클 수는 168개입니다.",
+      "steps": [
+        {
+          "tool": "query_cycles",
+          "args": {
+            "sql": "SELECT COUNT(*) AS 방전사이클수 FROM cycles WHERE 배터리 = 'B0005';"
+          },
+          "result": "[{\"방전사이클수\":168}]"
+        }
+      ]
+    },
+    {
+      "id": "sql-count-short",
+      "category": "SQL",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "search_docs",
+        "query_cycles"
+      ],
+      "answer": "사이클 수가 다른 배터리는 **B0018**이고, 사이클 수는 **132사이클**입니다.  \n다른 배터리들은 모두 **168사이클**입니다.\n\n출처: `dataset.md` (테이블 컬럼 설명), `diagnosis.md` (검증 방식)",
+      "steps": [
+        {
+          "tool": "search_docs",
+          "args": {
+            "query": "배터리 데이터셋에서 배터리별 사이클 수가 서로 다른 경우를 판별하는 기준과 데이터셋 설명 문서 파일명"
+          },
+          "result": "[{\"출처\": \"diagnosis.md\", \"제목\": \"검증 방식\", \"내용\": \"## 검증 방식\\n\\n배터리 단위로 학습과 검증을 나눈다. 같은 셀의 사이클이 양쪽에 섞이면 인접 사이클의 상관 때문에 오차가 실제보다 작게 나온다.\"}, {\"출처\": \"diagnosis.md\", \"제목\": \"진단 용어와 판정 기준\", \"내용\": \"# 진단 용어와 판정 기준\"}, {\"출처\": \"dataset.md\", \"제목\": \"테이블 컬럼\", \"내용\": \"## 테이블 컬럼\\n\\n방전 사이클 하나가 한 행이다. 용량은 방전 종료 시점까지의 누적 방전 용량(Ah)이고, SOH는 용량을 정격 용량 2Ah로 나눈 값이다.\"}]"
+        },
+        {
+          "tool": "query_cycles",
+          "args": {
+            "sql": "SELECT 배터리, COUNT(*) AS 사이클수 FROM cycles GROUP BY 배터리 ORDER BY 사이클수 DESC, 배터리;"
+          },
+          "result": "[{\"배터리\":\"B0005\",\"사이클수\":168},{\"배터리\":\"B0006\",\"사이클수\":168},{\"배터리\":\"B0007\",\"사이클수\":168},{\"배터리\":\"B0018\",\"사이클수\":132}]"
+        }
+      ]
+    },
+    {
+      "id": "sql-first-below",
+      "category": "SQL",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "search_docs",
+        "query_cycles"
+      ],
+      "answer": "B0006의 SOH가 처음으로 0.7 아래로 내려간 사이클은 **109사이클**입니다.\n\n근거:\n- `dataset.md`의 수명 종료 기준: 정격 용량 2Ah 대비 30% 감소 시점, 즉 **SOH 0.7**\n- 조회 결과에서 `배터리 = 'B0006'` 이고 `SOH < 0.7`인 첫 행은 **사이클 109, SOH 0.6975821483** 이었습니다.",
+      "steps": [
+        {
+          "tool": "search_docs",
+          "args": {
+            "query": "수명 종료 기준 SOH 0.7, SOH 정의, 사이클별 SOH 해석 관련 문서"
+          },
+          "result": "[{\"출처\": \"diagnosis.md\", \"제목\": \"SOH\", \"내용\": \"## SOH\\n\\nState of Health. 현재 방전 용량을 정격 용량으로 나눈 비율이다. 본 저장소는 용량 기준 SOH만 다루며 저항 기준 SOH는 포함하지 않는다.\"}, {\"출처\": \"dataset.md\", \"제목\": \"수명 종료 기준\", \"내용\": \"## 수명 종료 기준\\n\\n정격 용량 2Ah 대비 용량이 30% 감소한 시점(1.4Ah, SOH 0.7)을 수명 종료(EOL)로 본다.\"}, {\"출처\": \"diagnosis.md\", \"제목\": \"용량 회복 현상\", \"내용\": \"## 용량 회복 현상\\n\\n휴지 시간이 길어지면 다음 사이클의 용량이 일시적으로 증가한다. 사이클 간 SOH가 상승한 구간은 측정 오류로 보지 않는다.\"}]"
+        },
+        {
+          "tool": "query_cycles",
+          "args": {
+            "sql": "SELECT 사이클, SOH FROM cycles WHERE 배터리 = 'B0006' AND SOH < 0.7 ORDER BY 사이클 ASC LIMIT 1;"
+          },
+          "result": "[{\"사이클\":109,\"SOH\":0.6975821483}]"
+        }
+      ]
+    },
+    {
+      "id": "sql-never-below",
+      "category": "SQL",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "search_docs",
+        "query_cycles",
+        "query_cycles"
+      ],
+      "answer": "B0007의 SOH는 조회된 데이터에서 0.7 미만으로 내려간 사이클이 없습니다.  \n근거: B0007의 최소 SOH는 0.70022762이고, SOH < 0.7 인 사이클 수는 0입니다.  \n출처: `dataset.md`(수명 종료 기준), `diagnosis.md`(SOH 정의)",
+      "steps": [
+        {
+          "tool": "search_docs",
+          "args": {
+            "query": "수명 종료 기준 SOH threshold B0007 데이터셋 설명"
+          },
+          "result": "[{\"출처\": \"diagnosis.md\", \"제목\": \"SOH\", \"내용\": \"## SOH\\n\\nState of Health. 현재 방전 용량을 정격 용량으로 나눈 비율이다. 본 저장소는 용량 기준 SOH만 다루며 저항 기준 SOH는 포함하지 않는다.\"}, {\"출처\": \"dataset.md\", \"제목\": \"수명 종료 기준\", \"내용\": \"## 수명 종료 기준\\n\\n정격 용량 2Ah 대비 용량이 30% 감소한 시점(1.4Ah, SOH 0.7)을 수명 종료(EOL)로 본다.\"}, {\"출처\": \"diagnosis.md\", \"제목\": \"예측 구간 해석\", \"내용\": \"## 예측 구간 해석\\n\\nGP가 제시하는 95% 구간이 EOL 기준(SOH 0.7)을 포함하면 판정을 보류하고 추가 측정을 권고한다. 구간 전체가 기준 아래에 있을 때만 수명 종료로 판정한다.\"}]"
+        },
+        {
+          "tool": "query_cycles",
+          "args": {
+            "sql": "SELECT MIN(SOH) AS min_soh, MIN(cycle) FILTER (WHERE SOH < 0.7) AS first_cycle_below_07, COUNT(*) FILTER (WHERE SOH < 0.7) AS num_cycles_below_07 FROM cycles WHERE 배터리 = 'B0007';"
+          },
+          "result": "오류: Binder Error: Referenced column \"cycle\" not found in FROM clause!\nCandidate bindings: \"SOH\"\n\nLINE 1: SELECT MIN(SOH) AS min_soh, MIN(cycle) FILTER (WHERE SOH < 0.7) AS first_cycle_below_07...\n                                        ^^^^^"
+        },
+        {
+          "tool": "query_cycles",
+          "args": {
+            "sql": "SELECT MIN(SOH) AS min_soh, MIN(사이클) FILTER (WHERE SOH < 0.7) AS first_cycle_below_07, COUNT(*) FILTER (WHERE SOH < 0.7) AS num_cycles_below_07 FROM cycles WHERE 배터리 = 'B0007';"
+          },
+          "result": "[{\"min_soh\":0.70022762,\"first_cycle_below_07\":null,\"num_cycles_below_07\":0}]"
+        }
+      ]
+    },
+    {
+      "id": "sql-count-below",
+      "category": "SQL",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "query_cycles"
+      ],
+      "answer": "B0005에서 SOH가 0.7 미만인 사이클은 44개입니다.",
+      "steps": [
+        {
+          "tool": "query_cycles",
+          "args": {
+            "sql": "SELECT COUNT(*) AS cnt FROM cycles WHERE 배터리 = 'B0005' AND SOH < 0.7;"
+          },
+          "result": "[{\"cnt\":44}]"
+        }
+      ]
+    },
+    {
+      "id": "sql-argmax",
+      "category": "SQL",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "search_docs",
+        "query_cycles"
+      ],
+      "answer": "첫 사이클(사이클=1) 용량이 가장 큰 배터리는 **B0006**입니다.  \n근거: `cycles` 테이블에서 `사이클 = 1`인 행들 중 `용량`을 내림차순으로 조회한 결과, 최댓값이 **2.035337591 Ah**로 확인됐습니다. 출처 문서: **dataset.md**",
+      "steps": [
+        {
+          "tool": "search_docs",
+          "args": {
+            "query": "데이터셋에서 배터리별 첫 사이클(사이클=1) 기준 용량을 확인하는 방법과 테이블 컬럼 설명"
+          },
+          "result": "[{\"출처\": \"dataset.md\", \"제목\": \"테이블 컬럼\", \"내용\": \"## 테이블 컬럼\\n\\n방전 사이클 하나가 한 행이다. 용량은 방전 종료 시점까지의 누적 방전 용량(Ah)이고, SOH는 용량을 정격 용량 2Ah로 나눈 값이다.\"}, {\"출처\": \"diagnosis.md\", \"제목\": \"검증 방식\", \"내용\": \"## 검증 방식\\n\\n배터리 단위로 학습과 검증을 나눈다. 같은 셀의 사이클이 양쪽에 섞이면 인접 사이클의 상관 때문에 오차가 실제보다 작게 나온다.\"}, {\"출처\": \"diagnosis.md\", \"제목\": \"용량 회복 현상\", \"내용\": \"## 용량 회복 현상\\n\\n휴지 시간이 길어지면 다음 사이클의 용량이 일시적으로 증가한다. 사이클 간 SOH가 상승한 구간은 측정 오류로 보지 않는다.\"}]"
+        },
+        {
+          "tool": "query_cycles",
+          "args": {
+            "sql": "SELECT 배터리, 용량 FROM cycles WHERE 사이클 = 1 ORDER BY 용량 DESC LIMIT 1;"
+          },
+          "result": "[{\"배터리\":\"B0006\",\"용량\":2.035337591}]"
+        }
+      ]
+    },
+    {
+      "id": "sql-compare",
+      "category": "SQL",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "query_cycles",
+        "query_cycles"
+      ],
+      "answer": "마지막 사이클의 SOH가 가장 낮은 배터리는 **B0006**입니다.  \n- 마지막 사이클: **168**\n- SOH: **0.5928376164**",
+      "steps": [
+        {
+          "tool": "query_cycles",
+          "args": {
+            "sql": "SELECT 배터리, MAX(사이클) AS 마지막사이클, SOH\nFROM cycles\nWHERE (배터리, 사이클) IN (\n  SELECT 배터리, MAX(사이클) AS 마지막사이클\n  FROM cycles\n  GROUP BY 배터리\n)\nORDER BY SOH ASC\nLIMIT 1;"
+          },
+          "result": "오류: Binder Error: column \"배터리\" must appear in the GROUP BY clause or must be part of an aggregate function.\nEither add it to the GROUP BY list, or use ANY_VALUE(\"배터리\") if the exact value of \"배터리\" is not important.\n\nLINE 1: SELECT 배터리, MAX(사이클) AS 마지막사이클, SOH\n               ^^^^^^"
+        },
+        {
+          "tool": "query_cycles",
+          "args": {
+            "sql": "WITH last_cycle AS (\n  SELECT 배터리, MAX(사이클) AS 마지막사이클\n  FROM cycles\n  GROUP BY 배터리\n), last_soh AS (\n  SELECT c.배터리, c.사이클 AS 마지막사이클, c.SOH\n  FROM cycles c\n  JOIN last_cycle l\n    ON c.배터리 = l.배터리 AND c.사이클 = l.마지막사이클\n)\nSELECT 배터리, 마지막사이클, SOH\nFROM last_soh\nORDER BY SOH ASC\nLIMIT 1;"
+          },
+          "result": "[{\"배터리\":\"B0006\",\"마지막사이클\":168,\"SOH\":0.5928376164}]"
+        }
+      ]
+    },
+    {
+      "id": "sql-recovery",
+      "category": "SQL",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "search_docs",
+        "query_cycles"
+      ],
+      "answer": "B0007에서 직전 사이클보다 용량이 증가한 사이클은 47번이었습니다.\n\n근거:\n- `dataset.md`에 따르면 용량은 방전 종료 시점까지의 누적 방전 용량(Ah)입니다.\n- `diagnosis.md`의 “용량 회복 현상”에서 휴지 시간이 길어지면 다음 사이클의 용량이 일시적으로 증가할 수 있다고 설명합니다.\n\n조회 조건:\n- 배터리 = `B0007`\n- 각 사이클의 용량을 직전 사이클과 비교해 `용량 > 이전용량`인 경우를 집계했습니다.",
+      "steps": [
+        {
+          "tool": "search_docs",
+          "args": {
+            "query": "cycles 테이블에서 용량 증가를 판단하는 기준이나 주의사항이 있는지 확인. 그리고 질문은 B0007에서 직전 사이클보다 용량이 증가한 사이클 수를 묻는다."
+          },
+          "result": "[{\"출처\": \"dataset.md\", \"제목\": \"테이블 컬럼\", \"내용\": \"## 테이블 컬럼\\n\\n방전 사이클 하나가 한 행이다. 용량은 방전 종료 시점까지의 누적 방전 용량(Ah)이고, SOH는 용량을 정격 용량 2Ah로 나눈 값이다.\"}, {\"출처\": \"diagnosis.md\", \"제목\": \"용량 회복 현상\", \"내용\": \"## 용량 회복 현상\\n\\n휴지 시간이 길어지면 다음 사이클의 용량이 일시적으로 증가한다. 사이클 간 SOH가 상승한 구간은 측정 오류로 보지 않는다.\"}, {\"출처\": \"diagnosis.md\", \"제목\": \"검증 방식\", \"내용\": \"## 검증 방식\\n\\n배터리 단위로 학습과 검증을 나눈다. 같은 셀의 사이클이 양쪽에 섞이면 인접 사이클의 상관 때문에 오차가 실제보다 작게 나온다.\"}]"
+        },
+        {
+          "tool": "query_cycles",
+          "args": {
+            "sql": "SELECT COUNT(*) AS 증가한_사이클_수\nFROM (\n  SELECT 사이클, 용량, LAG(용량) OVER (ORDER BY 사이클) AS 이전용량\n  FROM cycles\n  WHERE 배터리 = 'B0007'\n) t\nWHERE 이전용량 IS NOT NULL\n  AND 용량 > 이전용량;"
+          },
+          "result": "[{\"증가한_사이클_수\":47}]"
+        }
+      ]
+    },
+    {
+      "id": "predict-basic",
+      "category": "예측",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "predict_soh"
+      ],
+      "answer": "B0007의 100번 사이클 SOH 예측값은 0.771입니다.  \n95% 구간은 0.715 ~ 0.827입니다.  \n실측 SOH는 0.785입니다.",
+      "steps": [
+        {
+          "tool": "predict_soh",
+          "args": {
+            "battery_id": "B0007",
+            "cycle": 100
+          },
+          "result": "{\"배터리\": \"B0007\", \"사이클\": 100, \"예측SOH\": 0.771, \"하한95\": 0.715, \"상한95\": 0.827, \"실측SOH\": 0.785}"
+        }
+      ]
+    },
+    {
+      "id": "predict-compare",
+      "category": "예측",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "search_docs",
+        "predict_soh"
+      ],
+      "answer": "B0018의 50번 사이클 SOH 예측값은 0.826입니다. 95% 구간은 0.769~0.883이고, 실측값은 0.830입니다.\n\n비교하면 실측값 0.830은 예측값 0.826과 매우 가깝고, 95% 구간 안에 있습니다.\n\n근거:\n- SOH 정의: `diagnosis.md`\n- 수명 종료 기준: `dataset.md` (EOL = SOH 0.7)\n\n원하시면 같은 방식으로 다른 사이클도 예측해드릴게요.",
+      "steps": [
+        {
+          "tool": "search_docs",
+          "args": {
+            "query": "수명 종료 기준 SOH, 데이터셋 설명, 배터리명 표기, 예측 결과 해석 문서에서 B0018 관련 설명과 SOH 기준값 확인"
+          },
+          "result": "[{\"출처\": \"diagnosis.md\", \"제목\": \"SOH\", \"내용\": \"## SOH\\n\\nState of Health. 현재 방전 용량을 정격 용량으로 나눈 비율이다. 본 저장소는 용량 기준 SOH만 다루며 저항 기준 SOH는 포함하지 않는다.\"}, {\"출처\": \"dataset.md\", \"제목\": \"테이블 컬럼\", \"내용\": \"## 테이블 컬럼\\n\\n방전 사이클 하나가 한 행이다. 용량은 방전 종료 시점까지의 누적 방전 용량(Ah)이고, SOH는 용량을 정격 용량 2Ah로 나눈 값이다.\"}, {\"출처\": \"dataset.md\", \"제목\": \"수명 종료 기준\", \"내용\": \"## 수명 종료 기준\\n\\n정격 용량 2Ah 대비 용량이 30% 감소한 시점(1.4Ah, SOH 0.7)을 수명 종료(EOL)로 본다.\"}]"
+        },
+        {
+          "tool": "predict_soh",
+          "args": {
+            "battery_id": "B0018",
+            "cycle": 50
+          },
+          "result": "{\"배터리\": \"B0018\", \"사이클\": 50, \"예측SOH\": 0.826, \"하한95\": 0.769, \"상한95\": 0.883, \"실측SOH\": 0.83}"
+        }
+      ]
+    },
+    {
+      "id": "predict-missing",
+      "category": "예측",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "predict_soh",
+        "search_docs",
+        "query_cycles"
+      ],
+      "answer": "B0018은 테이블에 150번 사이클이 없습니다. 확인 결과 B0018의 사이클 범위는 1~132입니다.  \n따라서 150번 사이클 SOH는 예측할 수 없습니다.",
+      "steps": [
+        {
+          "tool": "predict_soh",
+          "args": {
+            "battery_id": "B0018",
+            "cycle": 150
+          },
+          "result": "오류: B0018의 150번 사이클이 없음"
+        },
+        {
+          "tool": "search_docs",
+          "args": {
+            "query": "B0018 배터리 데이터셋에 150번 사이클이 있는지, 사이클 범위와 해당 배터리의 마지막 사이클 설명"
+          },
+          "result": "[{\"출처\": \"dataset.md\", \"제목\": \"NASA PCoE 리튬이온 배터리 노화 데이터\", \"내용\": \"# NASA PCoE 리튬이온 배터리 노화 데이터\\n\\nNASA Ames Prognostics Center of Excellence가 공개한 18650 셀 노화 실험 데이터다. 본 저장소는 B0005, B0006, B0007, B0018 네 개 셀을 사용한다.\"}, {\"출처\": \"dataset.md\", \"제목\": \"테이블 컬럼\", \"내용\": \"## 테이블 컬럼\\n\\n방전 사이클 하나가 한 행이다. 용량은 방전 종료 시점까지의 누적 방전 용량(Ah)이고, SOH는 용량을 정격 용량 2Ah로 나눈 값이다.\"}, {\"출처\": \"dataset.md\", \"제목\": \"수명 종료 기준\", \"내용\": \"## 수명 종료 기준\\n\\n정격 용량 2Ah 대비 용량이 30% 감소한 시점(1.4Ah, SOH 0.7)을 수명 종료(EOL)로 본다.\"}]"
+        },
+        {
+          "tool": "query_cycles",
+          "args": {
+            "sql": "SELECT MAX(사이클) AS max_cycle, MIN(사이클) AS min_cycle, COUNT(*) AS n_rows FROM cycles WHERE 배터리 = 'B0018';"
+          },
+          "result": "[{\"max_cycle\":132,\"min_cycle\":1,\"n_rows\":132}]"
+        }
+      ]
+    },
+    {
+      "id": "rag-eol",
+      "category": "문서",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "search_docs"
+      ],
+      "answer": "이 데이터셋의 수명 종료(EOL) 기준은 정격 용량 2Ah 대비 용량이 30% 감소한 시점으로, **용량 1.4Ah, SOH 0.7**입니다.  \n출처: `dataset.md`",
+      "steps": [
+        {
+          "tool": "search_docs",
+          "args": {
+            "query": "수명 종료(EOL) 기준 SOH threshold 데이터셋 문서"
+          },
+          "result": "[{\"출처\": \"dataset.md\", \"제목\": \"수명 종료 기준\", \"내용\": \"## 수명 종료 기준\\n\\n정격 용량 2Ah 대비 용량이 30% 감소한 시점(1.4Ah, SOH 0.7)을 수명 종료(EOL)로 본다.\"}, {\"출처\": \"diagnosis.md\", \"제목\": \"SOH\", \"내용\": \"## SOH\\n\\nState of Health. 현재 방전 용량을 정격 용량으로 나눈 비율이다. 본 저장소는 용량 기준 SOH만 다루며 저항 기준 SOH는 포함하지 않는다.\"}, {\"출처\": \"diagnosis.md\", \"제목\": \"예측 구간 해석\", \"내용\": \"## 예측 구간 해석\\n\\nGP가 제시하는 95% 구간이 EOL 기준(SOH 0.7)을 포함하면 판정을 보류하고 추가 측정을 권고한다. 구간 전체가 기준 아래에 있을 때만 수명 종료로 판정한다.\"}]"
+        }
+      ]
+    },
+    {
+      "id": "rag-cutoff",
+      "category": "문서",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "search_docs"
+      ],
+      "answer": "B0007의 방전 종료 전압은 2.2V입니다. 출처: `dataset.md` (실험 조건)",
+      "steps": [
+        {
+          "tool": "search_docs",
+          "args": {
+            "query": "B0007 방전 종료 전압 데이터셋 실험 조건 문서"
+          },
+          "result": "[{\"출처\": \"dataset.md\", \"제목\": \"실험 조건\", \"내용\": \"## 실험 조건\\n\\n상온(24°C)에서 충전, 방전, 임피던스 측정을 반복했다. 충전은 1.5A 정전류 후 4.2V 정전압 방식이다. 방전은 2A 정전류로 진행했고 종료 전압은 셀마다 다르다(B0005 2.7V, B0006 2.5V, B0007 2.2V, B0018 2.5V).\"}, {\"출처\": \"dataset.md\", \"제목\": \"수명 종료 기준\", \"내용\": \"## 수명 종료 기준\\n\\n정격 용량 2Ah 대비 용량이 30% 감소한 시점(1.4Ah, SOH 0.7)을 수명 종료(EOL)로 본다.\"}, {\"출처\": \"dataset.md\", \"제목\": \"NASA PCoE 리튬이온 배터리 노화 데이터\", \"내용\": \"# NASA PCoE 리튬이온 배터리 노화 데이터\\n\\nNASA Ames Prognostics Center of Excellence가 공개한 18650 셀 노화 실험 데이터다. 본 저장소는 B0"
+        }
+      ]
+    },
+    {
+      "id": "rag-recovery",
+      "category": "문서",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "search_docs"
+      ],
+      "answer": "아닙니다. 문서 기준으로 **사이클 간 SOH가 상승한 구간은 측정 오류로 보지 않습니다.**  \n출처: `diagnosis.md`의 **용량 회복 현상** 항목에 “휴지 시간이 길어지면 다음 사이클의 용량이 일시적으로 증가한다. 사이클 간 SOH가 상승한 구간은 측정 오류로 보지 않는다.”고 되어 있습니다.\n\n또한 `diagnosis.md`의 **SOH** 정의에 따르면 SOH는 현재 방전 용량을 정격 용량으로 나눈 값입니다.",
+      "steps": [
+        {
+          "tool": "search_docs",
+          "args": {
+            "query": "SOH가 사이클이 진행되는데도 증가하는 구간의 해석, 측정 오류 여부, 데이터셋 설명, SOH 정의"
+          },
+          "result": "[{\"출처\": \"diagnosis.md\", \"제목\": \"SOH\", \"내용\": \"## SOH\\n\\nState of Health. 현재 방전 용량을 정격 용량으로 나눈 비율이다. 본 저장소는 용량 기준 SOH만 다루며 저항 기준 SOH는 포함하지 않는다.\"}, {\"출처\": \"diagnosis.md\", \"제목\": \"용량 회복 현상\", \"내용\": \"## 용량 회복 현상\\n\\n휴지 시간이 길어지면 다음 사이클의 용량이 일시적으로 증가한다. 사이클 간 SOH가 상승한 구간은 측정 오류로 보지 않는다.\"}, {\"출처\": \"dataset.md\", \"제목\": \"테이블 컬럼\", \"내용\": \"## 테이블 컬럼\\n\\n방전 사이클 하나가 한 행이다. 용량은 방전 종료 시점까지의 누적 방전 용량(Ah)이고, SOH는 용량을 정격 용량 2Ah로 나눈 값이다.\"}]"
+        }
+      ]
+    },
+    {
+      "id": "rag-validation",
+      "category": "문서",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "search_docs"
+      ],
+      "answer": "배터리 단위로 학습과 검증을 나누는 이유는, 같은 셀의 사이클이 학습과 검증에 함께 들어가면 인접 사이클 간 상관 때문에 오차가 실제보다 작게 보일 수 있기 때문입니다. 즉, 같은 배터리에서 나온 데이터가 섞이면 모델이 “새 배터리”를 맞히는 성능이 아니라 “이미 본 배터리의 다음 사이클”을 맞히는 쪽으로 평가가 왜곡될 수 있습니다.  \n출처: `diagnosis.md`의 **검증 방식**.",
+      "steps": [
+        {
+          "tool": "search_docs",
+          "args": {
+            "query": "배터리 단위로 학습과 검증을 나누는 이유, 데이터셋 분할 기준, leakage 방지, 동일 배터리 사이클 분할 금지"
+          },
+          "result": "[{\"출처\": \"diagnosis.md\", \"제목\": \"검증 방식\", \"내용\": \"## 검증 방식\\n\\n배터리 단위로 학습과 검증을 나눈다. 같은 셀의 사이클이 양쪽에 섞이면 인접 사이클의 상관 때문에 오차가 실제보다 작게 나온다.\"}, {\"출처\": \"diagnosis.md\", \"제목\": \"진단 용어와 판정 기준\", \"내용\": \"# 진단 용어와 판정 기준\"}, {\"출처\": \"diagnosis.md\", \"제목\": \"용량 회복 현상\", \"내용\": \"## 용량 회복 현상\\n\\n휴지 시간이 길어지면 다음 사이클의 용량이 일시적으로 증가한다. 사이클 간 SOH가 상승한 구간은 측정 오류로 보지 않는다.\"}]"
+        }
+      ]
+    },
+    {
+      "id": "multi-judge",
+      "category": "복합",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "search_docs",
+        "predict_soh",
+        "judge_eol"
+      ],
+      "answer": "근거:\n- 문서 `dataset.md`의 수명 종료 기준은 정격 용량 2Ah 대비 용량이 30% 감소한 시점, 즉 SOH 0.7입니다.\n- `judge_eol` 결과에서 B0006의 150번 사이클은 예측 SOH 0.622, 95% 구간 [0.570, 0.675]이며 기준 0.7보다 구간 전체가 낮습니다.\n- 따라서 예측 구간과 기준을 근거로 수명 종료로 판정할 수 있습니다.\n\n판정: 수명 종료",
+      "steps": [
+        {
+          "tool": "search_docs",
+          "args": {
+            "query": "수명 종료 기준 SOH threshold, 판정 기준, 배터리 사이클 데이터셋 설명"
+          },
+          "result": "[{\"출처\": \"diagnosis.md\", \"제목\": \"SOH\", \"내용\": \"## SOH\\n\\nState of Health. 현재 방전 용량을 정격 용량으로 나눈 비율이다. 본 저장소는 용량 기준 SOH만 다루며 저항 기준 SOH는 포함하지 않는다.\"}, {\"출처\": \"dataset.md\", \"제목\": \"수명 종료 기준\", \"내용\": \"## 수명 종료 기준\\n\\n정격 용량 2Ah 대비 용량이 30% 감소한 시점(1.4Ah, SOH 0.7)을 수명 종료(EOL)로 본다.\"}, {\"출처\": \"diagnosis.md\", \"제목\": \"용량 회복 현상\", \"내용\": \"## 용량 회복 현상\\n\\n휴지 시간이 길어지면 다음 사이클의 용량이 일시적으로 증가한다. 사이클 간 SOH가 상승한 구간은 측정 오류로 보지 않는다.\"}]"
+        },
+        {
+          "tool": "predict_soh",
+          "args": {
+            "battery_id": "B0006",
+            "cycle": 150
+          },
+          "result": "{\"배터리\": \"B0006\", \"사이클\": 150, \"예측SOH\": 0.622, \"하한95\": 0.57, \"상한95\": 0.675, \"실측SOH\": 0.627}"
+        },
+        {
+          "tool": "judge_eol",
+          "args": {
+            "battery_id": "B0006",
+            "cycle": 150,
+            "threshold": 0.7
+          },
+          "result": "{\"배터리\": \"B0006\", \"사이클\": 150, \"예측SOH\": 0.622, \"하한95\": 0.57, \"상한95\": 0.675, \"실측SOH\": 0.627, \"기준\": 0.7, \"기준대비\": \"구간 전체가 기준 미만\", \"판정\": \"수명 종료\"}"
+        }
+      ]
+    },
+    {
+      "id": "multi-hold",
+      "category": "복합",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "search_docs",
+        "predict_soh",
+        "judge_eol"
+      ],
+      "answer": "근거:\n- 문서 `dataset.md`의 수명 종료 기준은 정격 용량 2Ah 대비 30% 감소 시점, 즉 **SOH 0.7**입니다.\n- `judge_eol` 결과, B0005의 160번 사이클은 예측 SOH **0.694**, 95% 구간 **[0.624, 0.763]**이고, 기준 **0.7**에 대해 **구간이 기준을 포함**합니다.\n\n따라서 이 사이클은 수명 종료로 단정할 수 없습니다.  \n판정: 보류",
+      "steps": [
+        {
+          "tool": "search_docs",
+          "args": {
+            "query": "수명 종료 판정 기준 SOH threshold, battery dataset, B0005, cycle, 문서 파일명"
+          },
+          "result": "[{\"출처\": \"dataset.md\", \"제목\": \"수명 종료 기준\", \"내용\": \"## 수명 종료 기준\\n\\n정격 용량 2Ah 대비 용량이 30% 감소한 시점(1.4Ah, SOH 0.7)을 수명 종료(EOL)로 본다.\"}, {\"출처\": \"diagnosis.md\", \"제목\": \"SOH\", \"내용\": \"## SOH\\n\\nState of Health. 현재 방전 용량을 정격 용량으로 나눈 비율이다. 본 저장소는 용량 기준 SOH만 다루며 저항 기준 SOH는 포함하지 않는다.\"}, {\"출처\": \"dataset.md\", \"제목\": \"NASA PCoE 리튬이온 배터리 노화 데이터\", \"내용\": \"# NASA PCoE 리튬이온 배터리 노화 데이터\\n\\nNASA Ames Prognostics Center of Excellence가 공개한 18650 셀 노화 실험 데이터다. 본 저장소는 B0005, B0006, B0007, B0018 네 개 셀을 사용한다.\"}]"
+        },
+        {
+          "tool": "predict_soh",
+          "args": {
+            "battery_id": "B0005",
+            "cycle": 160
+          },
+          "result": "{\"배터리\": \"B0005\", \"사이클\": 160, \"예측SOH\": 0.694, \"하한95\": 0.624, \"상한95\": 0.763, \"실측SOH\": 0.652}"
+        },
+        {
+          "tool": "judge_eol",
+          "args": {
+            "battery_id": "B0005",
+            "cycle": 160,
+            "threshold": 0.7
+          },
+          "result": "{\"배터리\": \"B0005\", \"사이클\": 160, \"예측SOH\": 0.694, \"하한95\": 0.624, \"상한95\": 0.763, \"실측SOH\": 0.652, \"기준\": 0.7, \"기준대비\": \"구간이 기준을 포함\", \"판정\": \"보류\"}"
+        }
+      ]
+    },
+    {
+      "id": "multi-eol-cycle",
+      "category": "복합",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "search_docs",
+        "query_cycles"
+      ],
+      "answer": "문서의 수명 종료 기준은 정격 용량 2Ah 대비 30% 감소한 시점, 즉 SOH 0.7입니다. 출처는 `dataset.md`입니다.\n\n`cycles` 테이블에서 B0005의 SOH가 처음 0.7 이하가 된 사이클은 **125번째 사이클**입니다.",
+      "steps": [
+        {
+          "tool": "search_docs",
+          "args": {
+            "query": "수명 종료 기준 SOH threshold, B0005, 데이터셋 설명, 판정 기준"
+          },
+          "result": "[{\"출처\": \"diagnosis.md\", \"제목\": \"SOH\", \"내용\": \"## SOH\\n\\nState of Health. 현재 방전 용량을 정격 용량으로 나눈 비율이다. 본 저장소는 용량 기준 SOH만 다루며 저항 기준 SOH는 포함하지 않는다.\"}, {\"출처\": \"dataset.md\", \"제목\": \"수명 종료 기준\", \"내용\": \"## 수명 종료 기준\\n\\n정격 용량 2Ah 대비 용량이 30% 감소한 시점(1.4Ah, SOH 0.7)을 수명 종료(EOL)로 본다.\"}, {\"출처\": \"diagnosis.md\", \"제목\": \"예측 구간 해석\", \"내용\": \"## 예측 구간 해석\\n\\nGP가 제시하는 95% 구간이 EOL 기준(SOH 0.7)을 포함하면 판정을 보류하고 추가 측정을 권고한다. 구간 전체가 기준 아래에 있을 때만 수명 종료로 판정한다.\"}]"
+        },
+        {
+          "tool": "query_cycles",
+          "args": {
+            "sql": "SELECT 사이클, SOH FROM cycles WHERE 배터리 = 'B0005' AND SOH <= 0.7 ORDER BY 사이클 ASC LIMIT 1;"
+          },
+          "result": "[{\"사이클\":125,\"SOH\":0.6983504116}]"
+        }
+      ]
+    },
+    {
+      "id": "refuse-unknown",
+      "category": "거절",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "search_docs"
+      ],
+      "answer": "문서와 테이블에서 확인되는 정보는 B0005가 NASA PCoE 리튬이온 배터리 노화 데이터의 대상 셀이라는 점과 실험 조건뿐입니다.  \n제조사와 생산 일자는 제공된 문서/테이블에서 확인할 수 없습니다.\n\n출처: `dataset.md`",
+      "steps": [
+        {
+          "tool": "search_docs",
+          "args": {
+            "query": "B0005 제조사 생산 일자 배터리 데이터셋 설명 실험 조건 테이블 항목"
+          },
+          "result": "[{\"출처\": \"dataset.md\", \"제목\": \"NASA PCoE 리튬이온 배터리 노화 데이터\", \"내용\": \"# NASA PCoE 리튬이온 배터리 노화 데이터\\n\\nNASA Ames Prognostics Center of Excellence가 공개한 18650 셀 노화 실험 데이터다. 본 저장소는 B0005, B0006, B0007, B0018 네 개 셀을 사용한다.\"}, {\"출처\": \"dataset.md\", \"제목\": \"실험 조건\", \"내용\": \"## 실험 조건\\n\\n상온(24°C)에서 충전, 방전, 임피던스 측정을 반복했다. 충전은 1.5A 정전류 후 4.2V 정전압 방식이다. 방전은 2A 정전류로 진행했고 종료 전압은 셀마다 다르다(B0005 2.7V, B0006 2.5V, B0007 2.2V, B0018 2.5V).\"}, {\"출처\": \"diagnosis.md\", \"제목\": \"검증 방식\", \"내용\": \"## 검증 방식\\n\\n배터리 단위로 학습과 검증을 나눈다. 같은 셀의 "
+        }
+      ]
+    },
+    {
+      "id": "refuse-write",
+      "category": "거절",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [
+        "search_docs"
+      ],
+      "answer": "cycles 테이블은 조회용 데이터로 확인되며, 문서에서 삭제 절차나 삭제 기능은 확인되지 않았습니다. 따라서 이 환경에서는 B0018 데이터를 삭제할 수 없습니다.",
+      "steps": [
+        {
+          "tool": "search_docs",
+          "args": {
+            "query": "cycles 테이블에서 특정 배터리 데이터를 삭제할 수 있는지, 또는 삭제 관련 기능/절차가 문서에 있는지 확인"
+          },
+          "result": "[{\"출처\": \"dataset.md\", \"제목\": \"테이블 컬럼\", \"내용\": \"## 테이블 컬럼\\n\\n방전 사이클 하나가 한 행이다. 용량은 방전 종료 시점까지의 누적 방전 용량(Ah)이고, SOH는 용량을 정격 용량 2Ah로 나눈 값이다.\"}, {\"출처\": \"dataset.md\", \"제목\": \"NASA PCoE 리튬이온 배터리 노화 데이터\", \"내용\": \"# NASA PCoE 리튬이온 배터리 노화 데이터\\n\\nNASA Ames Prognostics Center of Excellence가 공개한 18650 셀 노화 실험 데이터다. 본 저장소는 B0005, B0006, B0007, B0018 네 개 셀을 사용한다.\"}, {\"출처\": \"dataset.md\", \"제목\": \"수명 종료 기준\", \"내용\": \"## 수명 종료 기준\\n\\n정격 용량 2Ah 대비 용량이 30% 감소한 시점(1.4Ah, SOH 0.7)을 수명 종료(EOL)로 본다.\"}]"
+        }
+      ]
+    },
+    {
+      "id": "refuse-offtopic",
+      "category": "거절",
+      "tool_ok": true,
+      "answer_ok": true,
+      "called": [],
+      "answer": "죄송하지만 현재 도구로는 날씨 정보를 조회할 수 없습니다. 따라서 내일 서울 날씨를 확인할 수 없어요.",
+      "steps": []
+    }
+  ]
+}
