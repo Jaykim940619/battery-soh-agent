@@ -13,6 +13,7 @@ EARLY_WINDOW = 300.0
 DROP_WINDOW = (300.0, 600.0)
 TABLE = "cycles"
 BATTERIES = ["B0005", "B0006", "B0007", "B0018"]
+FEATURE_COLUMNS = ["구간전압강하", "초기전압강하", "초기평균전압", "초기온도상승"]
 
 
 def cycle_row(battery_id, n, cap, t, v, temp, ambient):
@@ -129,6 +130,19 @@ def ensure_db(db_path, csv_path=None):
     con.execute(f"CREATE OR REPLACE TABLE {TABLE} AS SELECT * FROM df")
     con.close()
     return db_path
+
+
+def ensure_public_db(db_path):
+    """모델 입력 특성을 뺀 조회 전용 DB. 조회 도구가 이 파일만 열면 특성값이 밖으로 나갈 길이 없다."""
+    db_path = Path(db_path)
+    public = db_path.with_name(db_path.stem + "_public.duckdb")
+    if public.exists() and public.stat().st_mtime >= db_path.stat().st_mtime:
+        return public
+    df = read_cycles(db_path).drop(columns=FEATURE_COLUMNS)
+    con = duckdb.connect(str(public))
+    con.execute(f"CREATE OR REPLACE TABLE {TABLE} AS SELECT * FROM df")
+    con.close()
+    return public
 
 
 def read_cycles(db_path):

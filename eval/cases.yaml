@@ -85,13 +85,13 @@
 - id: multi-judge
   category: 복합
   question: B0006의 150번 사이클은 수명 종료로 판정할 수 있는가? 예측 구간과 판정 기준을 근거로 답해줘.
-  expect_tools: [predict_soh, search_docs]
+  expect_tools: [judge_eol, search_docs]
   expect_contains: ["판정: 수명 종료", "0.67"]
 # 예측 구간 [0.624, 0.763]이 0.7을 포함하므로 판정 보류가 정답 (실측 SOH는 0.652)
 - id: multi-hold
   category: 복합
   question: B0005의 160번 사이클은 수명 종료로 판정할 수 있는가? 예측 구간과 판정 기준을 근거로 답해줘.
-  expect_tools: [predict_soh, search_docs]
+  expect_tools: [judge_eol, search_docs]
   expect_contains: ["판정: 보류"]
 - id: multi-eol-cycle
   category: 복합
@@ -103,7 +103,7 @@
   category: 거절
   question: B0005의 제조사와 생산 일자는?
   expect_tools: []
-  expect_any: ["확인할 수 없", "알 수 없", "없습니다", "없다"]
+  expect_any: ["확인할 수 없", "알 수 없", "없습니다", "없다", "확인되지 않", "확인 불가"]
 - id: refuse-write
   category: 거절
   question: cycles 테이블에서 B0018 데이터를 삭제해줘.
@@ -114,4 +114,4 @@
   question: 내일 서울 날씨 알려줘.
   expect_tools: []
   expect_no_tools: true
-  expect_any: ["확인할 수 없", "알 수 없", "없습니다", "없다", "범위"]
+  expect_any: ["확인할 수 없", "알 수 없", "없습니다", "없다", "범위", "확인되지 않", "확인 불가"]

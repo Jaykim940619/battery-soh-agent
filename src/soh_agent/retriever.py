@@ -5,9 +5,11 @@ import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
 
 
-def chunk_markdown(doc_dir):
+def chunk_markdown(doc_dir, exclude_prefix=None):
     chunks = []
     for path in sorted(Path(doc_dir).glob("*.md")):
+        if exclude_prefix and path.name.startswith(exclude_prefix):
+            continue
         title, buf = path.stem, []
         for line in path.read_text(encoding="utf-8").splitlines():
             if line.startswith("#") and buf:
@@ -22,8 +24,8 @@ def chunk_markdown(doc_dir):
 
 
 class Retriever:
-    def __init__(self, doc_dir, embed=None):
-        self.chunks = chunk_markdown(doc_dir)
+    def __init__(self, doc_dir, embed=None, exclude_prefix=None):
+        self.chunks = chunk_markdown(doc_dir, exclude_prefix)
         texts = [c["text"] for c in self.chunks]
         self.embed = embed
         if embed is None:

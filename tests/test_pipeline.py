@@ -99,7 +99,7 @@ def test_evaluate_scores_tool_and_answer_separately(tools):
 def test_eval_cases_file_is_well_formed():
     import yaml
     cases = yaml.safe_load((DOCS.parent / "eval" / "cases.yaml").read_text(encoding="utf-8"))
-    names = {"query_cycles", "predict_soh", "search_docs"}
+    names = {"query_cycles", "predict_soh", "search_docs", "judge_eol"}
     assert len({c["id"] for c in cases}) == len(cases) >= 15
     assert all(set(c["expect_tools"]) <= names and c["question"] for c in cases)
 
@@ -129,3 +129,138 @@ def test_score_ignores_spacing_and_emphasis():
     case = {"id": "j", "expect_tools": [], "expect_contains": ["판정: 보류"]}
     assert score_case(case, "**판정 : 보류**\n근거는", [])["answer_ok"]
     assert not score_case(case, "구간이 0.7을 포함하면 판정을 보류한다", [])["answer_ok"]
+
+
+def test_table_predictor_matches_local_model(db_path, tmp_path):
+    from soh_agent.predictor import LocalGPPredictor, TablePredictor, build_table
+    cycles = read_cycles(db_path)
+    build_table(cycles).to_csv(tmp_path / "p.csv", index=False, encoding="utf-8-sig")
+    table, local = TablePredictor(tmp_path / "p.csv"), LocalGPPredictor(cycles)
+    for b, c in [("B0005", 10), ("B0007", 110)]:
+        a, e = table.predict(b, c), local.predict(b, c)
+        assert all(abs(a[k] - e[k]) < 1e-4 for k in e)
+    assert table.predict("B0005", 999) is None
+
+
+def test_remote_predictor_follows_contract(monkeypatch):
+    import io
+    import urllib.request
+    from soh_agent.predictor import RemotePredictor
+    seen = {}
+
+    def fake_urlopen(req, timeout):
+        seen["auth"], seen["body"] = req.get_header("Authorization"), json.loads(req.data)
+        return io.BytesIO(json.dumps({"soh": 0.8, "lower95": 0.75, "upper95": 0.85}).encode())
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    out = RemotePredictor("https://model.example/predict", "t0ken").predict("B0005", 3)
+    assert out == {"예측SOH": 0.8, "하한95": 0.75, "상한95": 0.85}
+    assert seen == {"auth": "Bearer t0ken", "body": {"battery_id": "B0005", "cycle": 3}}
+
+    def broken(req, timeout):
+        raise TimeoutError
+    monkeypatch.setattr(urllib.request, "urlopen", broken)
+    assert RemotePredictor("https://model.example/predict").predict("B0005", 3) is None
+
+
+def test_protected_mode_hides_model_inputs(db_path):
+    from soh_agent.agent import system_prompt
+    from soh_agent.data import FEATURE_COLUMNS
+    from soh_agent.tools import make_tools, schema_text
+    query, predict, _, judge = make_tools(db_path, Retriever(DOCS, exclude_prefix="internal_"), protect=True)
+    assert "오류" in query.invoke({"sql": "SELECT 구간전압강하 FROM cycles LIMIT 1"})
+    row = json.loads(query.invoke({"sql": "SELECT * FROM cycles LIMIT 1"}))[0]
+    exposed = json.dumps(row, ensure_ascii=False) + query.description + predict.description \
+        + judge.description + system_prompt(schema_text(True))
+    assert not any(c in exposed for c in FEATURE_COLUMNS) and "300" not in predict.description
+    csv = db_path.with_suffix(".csv")
+    read_cycles(db_path).to_csv(csv, index=False)
+    assert "오류" in query.invoke({"sql": f"SELECT * FROM '{csv}'"})
+    out = json.loads(predict.invoke({"battery_id": "B0006", "cycle": 60}))
+    assert out["하한95"] < out["예측SOH"] < out["상한95"] and len(str(out["예측SOH"]).split(".")[1]) <= 3
+
+
+def test_protected_mode_excludes_internal_docs():
+    names = {c["source"] for c in Retriever(DOCS, exclude_prefix="internal_").chunks}
+    assert "internal_model.md" not in names and "dataset.md" in names
+    assert "internal_model.md" in {c["source"] for c in Retriever(DOCS).chunks}
+
+
+def test_tools_accept_any_predictor(db_path):
+    from soh_agent.tools import make_tools
+
+    class Fixed:
+        def predict(self, battery_id, cycle):
+            return {"예측SOH": 0.5, "하한95": 0.4, "상한95": 0.6}
+
+    class Down:
+        def predict(self, battery_id, cycle):
+            return None
+
+    out = json.loads(make_tools(db_path, Retriever(DOCS), Fixed())[1].invoke({"battery_id": "B0005", "cycle": 1}))
+    assert out["예측SOH"] == 0.5 and "실측SOH" in out
+    assert "오류" in make_tools(db_path, Retriever(DOCS), Down())[1].invoke({"battery_id": "B0005", "cycle": 1})
+
+
+def test_verdict_is_computed_by_the_tool(db_path):
+    from soh_agent.tools import compare_interval, make_tools
+    assert compare_interval(0.570, 0.675, 0.7) == "구간 전체가 기준 미만"
+    assert compare_interval(0.624, 0.763, 0.7) == "구간이 기준을 포함"
+    assert compare_interval(0.72, 0.80, 0.7) == "구간 전체가 기준 초과"
+    judge = make_tools(db_path, Retriever(DOCS))[3]
+    out = json.loads(judge.invoke({"battery_id": "B0006", "cycle": 60, "threshold": 0.1}))
+    assert out["기준"] == 0.1 and out["판정"] == "정상"
+    assert json.loads(judge.invoke({"battery_id": "B0006", "cycle": 60, "threshold": 2.0}))["판정"] == "수명 종료"
+    assert "오류" in judge.invoke({"battery_id": "B9999", "cycle": 1, "threshold": 0.7})
+
+
+def test_guard_rejects_verdict_that_differs_from_tool(tools):
+    from soh_agent.agent import run_full
+    judge = {"name": "judge_eol", "id": "1", "args": {"battery_id": "B0006", "cycle": 60, "threshold": 2.0}}
+    llm = scripted_llm([AIMessage("", tool_calls=[judge]), AIMessage("구간이 기준을 포함한다.\n판정: 보류"),
+                        AIMessage("구간 전체가 기준 미만이다.\n**판정: 수명 종료**")])
+    ok = RunnableLambda(lambda _: AIMessage('{"ok": true}'))
+    answer, called, steps = run_full(build_graph(llm, tools, verifier=ok), "q")
+    assert answer.endswith("판정: 수명 종료**") and called == ["judge_eol"]
+    assert steps[1]["tool"] == "검증" and "보류" in steps[1]["result"]
+
+
+def test_guard_rejects_verdict_without_judge_call(tools):
+    from soh_agent.agent import guard_verdict, run_full
+    llm = scripted_llm([AIMessage("75번째다.\n판정: 정상"), AIMessage("75번째다.")])
+    ok = RunnableLambda(lambda _: AIMessage('{"ok": true}'))
+    answer, _, steps = run_full(build_graph(llm, tools, verifier=ok), "q")
+    assert answer == "75번째다." and steps[0]["tool"] == "검증"
+    assert guard_verdict([AIMessage("확인할 수 없다.")]) == []
+
+
+def verifier_script(replies):
+    it = iter(replies)
+    return RunnableLambda(lambda _: AIMessage(next(it)))
+
+
+def test_verifier_sends_answer_back_once(tools):
+    from soh_agent.agent import run_full
+    llm = scripted_llm([
+        AIMessage("", tool_calls=[{"name": "query_cycles", "id": "1", "args": {
+            "sql": "SELECT min(사이클) AS c FROM cycles WHERE SOH < 0.8"}}]),
+        AIMessage("SOH 0.7 미만은 처음이다."),
+        AIMessage("", tool_calls=[{"name": "query_cycles", "id": "2", "args": {
+            "sql": "SELECT min(사이클) AS c FROM cycles WHERE SOH < 0.7"}}]),
+        AIMessage("고친 답변"),
+    ])
+    verifier = verifier_script(['{"ok": false, "issues": ["SQL은 0.8, 답변은 0.7"]}', '{"ok": true}'])
+    answer, called, steps = run_full(build_graph(llm, tools, verifier=verifier), "q")
+    assert answer == "고친 답변" and called == ["query_cycles", "query_cycles"]
+    assert [s["tool"] for s in steps] == ["query_cycles", "검증", "query_cycles"] and "0.8" in steps[1]["result"]
+
+
+def test_verifier_stops_after_max_retries_and_survives_bad_output(tools):
+    from soh_agent.agent import run_full
+    always_no = RunnableLambda(lambda _: AIMessage('{"ok": false, "issues": ["x"]}'))
+    llm = scripted_llm([AIMessage("초안"), AIMessage("두 번째 초안")])
+    answer, called, steps = run_full(build_graph(llm, tools, verifier=always_no), "q")
+    assert answer == "두 번째 초안" and called == [] and len(steps) == 1
+    garbled = RunnableLambda(lambda _: AIMessage("JSON이 아님"))
+    answer, _, steps = run_full(build_graph(scripted_llm([AIMessage("초안")]), tools, verifier=garbled), "q")
+    assert answer == "초안" and steps == []

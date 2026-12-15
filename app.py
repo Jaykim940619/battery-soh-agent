@@ -27,7 +27,7 @@ from soh_agent.cli import make_agent  # noqa: E402
 SESSION_LIMIT = int(os.environ.get("DEMO_SESSION_LIMIT", 10))
 DAILY_LIMIT = int(os.environ.get("DEMO_DAILY_LIMIT", 200))
 MAX_CHARS = 300
-RECORDED = ROOT / "eval" / "results" / "v4a.json"
+RECORDED = ROOT / "eval" / "results" / "v8a.json"
 CASES = ROOT / "eval" / "cases.yaml"
 EXAMPLES = [
     "B0006의 SOH가 처음으로 0.7 아래로 내려간 사이클 번호는?",
@@ -37,7 +37,7 @@ EXAMPLES = [
 
 st.set_page_config(page_title="배터리 진단 Agent", layout="centered")
 st.title("배터리 진단 Agent")
-st.caption("NASA PCoE 배터리 노화 데이터 · SQL 조회, SOH 예측, 문서 검색")
+st.caption("NASA PCoE 배터리 노화 데이터 · SQL 조회, SOH 예측, 문서 검색, 수명 종료 판정")
 
 
 @st.cache_resource
@@ -66,6 +66,10 @@ def show_steps(steps):
     label = " → ".join(s["tool"] for s in steps) if steps else "도구 호출 없음"
     with st.expander(f"실행 과정: {label}"):
         for s in steps:
+            if s.get("internal"):
+                st.markdown("**검증 단계의 수정 요청**")
+                st.text(s["result"] or "")
+                continue
             st.markdown(f"**{s['tool']}**")
             st.code(s["args"].get("sql") or json.dumps(s["args"], ensure_ascii=False),
                     language="sql" if "sql" in s["args"] else "json")
