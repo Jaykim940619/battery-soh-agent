@@ -5,14 +5,14 @@ on:
   workflow_dispatch:
 jobs:
   visit:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install playwright && playwright install --with-deps chromium
+      - run: pip install playwright
       - run: python scripts/keepalive.py
         env:
           APP_URL: https://battery-soh-agent-q8uobep8b3yfuqgt73pwyw.streamlit.app/

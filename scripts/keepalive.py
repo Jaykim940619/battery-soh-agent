@@ -3,6 +3,7 @@
 Streamlit Community Cloud는 12시간 동안 방문이 없는 앱을 재운다. 질문을 보내지 않으므로 LLM 비용은 들지 않는다.
 """
 import os
+import subprocess
 import sys
 import time
 
@@ -24,9 +25,19 @@ def find_text(page, text):
     return None
 
 
+def launch(p):
+    """러너에 설치된 Chrome을 쓴다. 없으면 Chromium을 내려받아 쓴다. 시스템 패키지 설치는 하지 않는다."""
+    try:
+        return p.chromium.launch(channel="chrome")
+    except Exception as e:
+        print("설치된 Chrome을 쓰지 못함:", type(e).__name__)
+        subprocess.run([sys.executable, "-m", "playwright", "install", "chromium"], check=True)
+        return p.chromium.launch()
+
+
 def main():
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        browser = launch(p)
         page = browser.new_page()
         page.goto(URL, wait_until="domcontentloaded", timeout=60000)
         woke, deadline = False, time.time() + TIMEOUT
